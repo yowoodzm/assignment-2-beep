@@ -22,12 +22,12 @@ function preload(){
 function setup() 
 {
   showDebug();
-  createCanvass(windowWidth, windowHeight);
+  createCanvas(windowWidth, windowHeight);
   lockGestures();
   mic = new p5.AudioIn();
-  enableGyroTap('Tap to enable motion sensors');
+  enableGyroTap('Tap to start');
 
-  startPromptSequence
+  startPromptSequence();
   
 
 }
@@ -41,7 +41,7 @@ function draw()
     textSize (36);
     fill (0);
     textAlign( CENTER, CENTER);
-    text( "CONGRATULATIONS, YOU WON!, width / 2, height / 2 - 40);
+    text( "CONGRATULATIONS, YOU WON!",width / 2, height / 2 - 40);
     if (!restartButton) {
         restartButton = createButton ("Restart");
         restartButton.position(width / 2 - 50, height / 2 - 20);
@@ -55,10 +55,13 @@ function draw()
     }
 
 
+  
 
-image(raceHorse, 200, 200);
+//image(raceHorse, 200, 200);
 
-
+if (!showPrompt){
+    image(raceHorse, 200,200);
+}
 
 
   if(showPrompt){
@@ -67,32 +70,32 @@ image(raceHorse, 200, 200);
     textAlign(CENTER,CENTER);
     text(prompts[currentPrompt], width / 2, height / 2);
 }
-    else{
-        image(raceHorse, 200, 2000);
-    }
+  //else{
+     // image(raceHorse, 200, 2000);
+ // }
   if (window.sensorsEnabled) 
   {
-    fill(255, 0, 0);
-    circle(width/2 + rotationY * 5, height/2 + rotationX * 5, 50);
+   //ill(255, 0, 0);
+  //circle(width/2 + rotationY * 5, height/2 + rotationX * 5, 50);
   }
   
   if (window.micEnabled) 
   {
-    let micLevel = mic.getLevel();
-    let size = map(micLevel, 0, 1, 10, 200);
+    //micLevel = mic.getLevel();
+   //et size = map(micLevel, 0, 1, 10, 200);
     
-    fill(0, 255, 0);
-    circle(width/2, height/2, size);
+    //ll(0, 255, 0);
+  //circle(width/2, height/2, size);
   }
 }
 function startPromptSequence(){
     showPrompt = false;
     waitingForAction = false;
-    actionDetected = false;
+  //actionDetected = false;
     setTimeout(() => {
         showPrompt = true;
         waitingForAction = true;
-        listenforAction();
+        listenForAction();
     }, promptDelay);
 }
 
@@ -110,7 +113,7 @@ function listenForAction(){
 
 function detectShake(e) {
     if (!waitingForAction) return;
-    let acc = e.accelerationincluding Gravity;
+    let acc = e.accelerationIncludingGravity;
     let magnitude = Math.sqrt(acc.x * acc.x + acc.y * acc.y + acc.z * acc.z);
     if (magnitude > 20) {
         actionSuccess();
@@ -126,7 +129,7 @@ function detectTap() {
 
 function checkMicLevel(){
     if (!waitingForAction) return;
-    let miclevel = mic.getLevel();
+    let micLevel = mic.getLevel();
     if (micLevel > 0.2) {
         actionSuccess();
     } else {
@@ -138,8 +141,13 @@ function actionSuccess() {
     showPrompt = false;
     waitingForAction = false;
     setTimeout(() => {
-        currentPrompt = (currentPrompt +1) % prompts.length;
+       if (currentPrompt === prompts.length -1) {
+        showEndScreen = true;
+       } else{
+       
+        currentPrompt = currentPrompt + 1;
         startPromptSequence();
+       }
     }, 2000)
 }
 
