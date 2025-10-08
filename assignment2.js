@@ -13,8 +13,27 @@ let waitingForAction = false;
 let promptDelay = 4000;
 let showEndScreen = false;
 let restartButton;
+let started = false;
+let gameStarted = false;
+// hidden tap counter: user must tap requiredTapCount times during the tap prompt
 let tapCount = 0;
 const requiredTapCount = 5;
+
+function resetTapListeners() {
+    window.removeEventListener('touchend', onHiddenTap);
+    window.removeEventListener('click', onHiddenTap);
+}
+
+function onHiddenTap(e) {
+    if (!waitingForAction || currentPrompt !== 1) return;
+    tapCount++;
+    // optional: short vibration feedback (uncomment to enable)
+    // if (navigator.vibrate) navigator.vibrate(20);
+    if (tapCount >= requiredTapCount) {
+        resetTapListeners();
+        actionSuccess();
+    }
+}
 
 
 function preload(){
@@ -26,20 +45,28 @@ function setup()
  // showDebug();
   createCanvas(windowWidth, windowHeight);
   lockGestures();
+  
+  showPrompt = true;
+  currentPrompt = 0;
+  prompts[0] = "Tap to start!";
+  
+  
   mic = new p5.AudioIn();
-  enableGyroTap('Tap to start');
-
-  startPromptSequence();
+  enableGyroTap('Tap to start', () => { 
+    gameStarted = true;
+    mic.start();
+    currentPrompt = 0;
+    startPromptSequence();
   
 
+  }); 
 }
 
 
 function draw() 
 {
   background(220);
-  
-  if (showEndScreen) {
+   if (showEndScreen) {
     // Responsive text sizing
     const titleSize = Math.max(20, Math.min(48, width * 0.06));
     textSize(titleSize);
@@ -85,22 +112,25 @@ if (raceHorse && !showPrompt) {
     image(raceHorse, drawX, drawY, drawW, drawH);
 }
 
+if (!gameStarted) {
+    // Show the initial "Tap to start!" message
+    textSize(Math.max(16, Math.min(36, width * 0.06)));
+    fill(0);
+    textAlign(CENTER, CENTER);
+    text(prompts[0], width / 2, height * 0.15);
+    return; // skip rest of draw until game starts
+}
 
-  if(showPrompt){
+
+  if (showPrompt){
         // Responsive prompt text
         const promptSize = Math.max(16, Math.min(36, width * 0.06));
         textSize(promptSize);
         fill(0);
         textAlign(CENTER, CENTER);
         // draw prompt slightly above center so it doesn't overlap the GIF
-    let promptText = prompts[currentPrompt];
-    if (currentPrompt === 1) {
-        const remaining = Math.max(0, requiredTapCount - tapCount);
-        promptText += `\nTap ${remaining} more time${remaining === 1 ? '' : 's'}`;
-        textLeading(promptSize * 1.2);
-    }
-    text(promptText, width / 2, height * 0.15);
-}
+        text(prompts[currentPrompt], width / 2, height * 0.15);
+  }
   //else{
      // image(raceHorse, 200, 2000);
  // }
@@ -135,13 +165,14 @@ function listenForAction(){
     if (currentPrompt === 0){
         window.addEventListener('devicemotion', detectShake, {once: true});
     } else if (currentPrompt === 1) {
-        // For the tap prompt, require multiple taps. Use a persistent listener while waiting.
+        // hidden multi-tap behavior: require multiple taps but do not show a counter
         tapCount = 0;
-        window.addEventListener('touchend', onTapForPrompt);
-        // Also listen for mouse clicks for desktop testing
-        window.addEventListener('click', onTapForPrompt);
+        // ensure any previous listeners are cleared first
+        resetTapListeners();
+        window.addEventListener('touchend', onHiddenTap);
+        window.addEventListener('click', onHiddenTap);
     } else if (currentPrompt === 2) {
-        mic.start();
+       // mic.start();
         requestAnimationFrame(checkMicLevel);
     }
 }
@@ -162,23 +193,13 @@ function detectTap() {
     actionSuccess();
 }
 
-function onTapForPrompt(e) {
-    if (!waitingForAction || currentPrompt !== 1) return;
-    tapCount++;
-    // show a quick console log for debugging
-    console.log(`Tap ${tapCount}/${requiredTapCount}`);
-    if (tapCount >= requiredTapCount) {
-        // cleanup listeners
-        window.removeEventListener('touchend', onTapForPrompt);
-        window.removeEventListener('click', onTapForPrompt);
-        actionSuccess();
-    }
-}
+// multi-tap handler removed
 
 function checkMicLevel(){
     if (!waitingForAction) return;
     let micLevel = mic.getLevel();
-    if (micLevel > 0.07) {
+    console.log("Mic Level:", micLevel);
+    if (micLevel > 0.03) {
         actionSuccess();
     } else {
         requestAnimationFrame(checkMicLevel);
@@ -188,6 +209,8 @@ function checkMicLevel(){
 function actionSuccess() {
     showPrompt = false;
     waitingForAction = false;
+    // cleanup any tap listeners that may be active
+    resetTapListeners();
     setTimeout(() => {
        if (currentPrompt === prompts.length -1) {
         showEndScreen = true;
