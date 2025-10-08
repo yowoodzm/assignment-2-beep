@@ -5,35 +5,17 @@ let raceHorse;
 let prompts = [
     "Shake your phone to keep moving!",
     "Tap the screen to speed up!",
-    "Cheer to keep the horse going!"
+    "Tilt your phone to jump the hurdle!"
 ];
 let currentPrompt = 0;
 let showPrompt = false;
 let waitingForAction = false;
 let promptDelay = 4000;
 let showEndScreen = false;
-let restartButton;
-let started = false;
-let gameStarted = false;
-// hidden tap counter: user must tap requiredTapCount times during the tap prompt
 let tapCount = 0;
 const requiredTapCount = 5;
-
-function resetTapListeners() {
-    window.removeEventListener('touchend', onHiddenTap);
-    window.removeEventListener('click', onHiddenTap);
-}
-
-function onHiddenTap(e) {
-    if (!waitingForAction || currentPrompt !== 1) return;
-    tapCount++;
-    // optional: short vibration feedback (uncomment to enable)
-    // if (navigator.vibrate) navigator.vibrate(20);
-    if (tapCount >= requiredTapCount) {
-        resetTapListeners();
-        actionSuccess();
-    }
-}
+let rotationBaseline = null;
+const ROTATION_THRESHOLD = 45;
 
 
 function preload(){
@@ -42,62 +24,32 @@ function preload(){
 
 function setup() 
 {
- // showDebug();
   createCanvas(windowWidth, windowHeight);
   lockGestures();
-  
-  showPrompt = true;
-  currentPrompt = 0;
-  prompts[0] = "Tap to start!";
-  
-  
   mic = new p5.AudioIn();
-  enableGyroTap('Tap to start', () => { 
-    gameStarted = true;
-    mic.start();
-    currentPrompt = 0;
-    startPromptSequence();
+  enableGyroTap('Tap to start');
+  startPromptSequence();
   
 
-  }); 
 }
 
 
 function draw() 
 {
   background(220);
-   if (showEndScreen) {
-    // Responsive text sizing
+  
+  if (showEndScreen) {
     const titleSize = Math.max(20, Math.min(48, width * 0.06));
     textSize(titleSize);
     fill(0);
     textAlign(CENTER, CENTER);
     text("CONGRATULATIONS, YOU WON!", width / 2, height / 2 - titleSize);
-    if (!restartButton) {
-        restartButton = createButton("Restart");
-        // center the button
-        restartButton.position((width - 100) / 2, height / 2 - titleSize / 2);
-        restartButton.size(100, 40);
-        restartButton.style('font-size', Math.max(12, Math.floor(width * 0.04)) + 'px');
-        restartButton.mousePressed(restartSequence);
-    }
-    return;
-  }
-    else {
-        if (restartButton) {
-            restartButton.remove();
-            restartButton = null;
-        }
+        return;
     }
 
 
-  
-
-//image(raceHorse, 200, 200);
-
-// Draw the raceHorse GIF centered and scaled to fit the phone screen while preserving aspect ratio.
+    const maxPortion = 0.9;
 if (raceHorse && !showPrompt) {
-    const maxPortion = 0.9; // use up to 90% of canvas
     const canvasW = width;
     const canvasH = height;
     const imgW = raceHorse.width || 200;
@@ -112,47 +64,25 @@ if (raceHorse && !showPrompt) {
     image(raceHorse, drawX, drawY, drawW, drawH);
 }
 
-if (!gameStarted) {
-    // Show the initial "Tap to start!" message
-    textSize(Math.max(16, Math.min(36, width * 0.06)));
-    fill(0);
-    textAlign(CENTER, CENTER);
-    text(prompts[0], width / 2, height * 0.15);
-    return; // skip rest of draw until game starts
-}
-
 
   if (showPrompt){
-        // Responsive prompt text
-        const promptSize = Math.max(16, Math.min(36, width * 0.06));
-        textSize(promptSize);
-        fill(0);
-        textAlign(CENTER, CENTER);
-        // draw prompt slightly above center so it doesn't overlap the GIF
-        text(prompts[currentPrompt], width / 2, height * 0.15);
+      const promptSize = Math.max(16, Math.min(36, width * 0.06));
+      textSize(promptSize);
+      fill(0);
+      textAlign(CENTER, CENTER);
+      text(prompts[currentPrompt], width / 2, height * 0.15);
   }
   //else{
      // image(raceHorse, 200, 2000);
  // }
-  if (window.sensorsEnabled) 
-  {
-   //ill(255, 0, 0);
-  //circle(width/2 + rotationY * 5, height/2 + rotationX * 5, 50);
-  }
-  
- //  if (window.micEnabled) 
-  {
-    //micLevel = mic.getLevel();
-   //et size = map(micLevel, 0, 1, 10, 200);
-    
-    //ll(0, 255, 0);
-  //circle(width/2, height/2, size);
-  }
+    if (window.sensorsEnabled) {
+    }
+    {
+    }
 }
 function startPromptSequence(){
     showPrompt = false;
     waitingForAction = false;
-  //actionDetected = false;
     setTimeout(() => {
         showPrompt = true;
         waitingForAction = true;
@@ -165,15 +95,12 @@ function listenForAction(){
     if (currentPrompt === 0){
         window.addEventListener('devicemotion', detectShake, {once: true});
     } else if (currentPrompt === 1) {
-        // hidden multi-tap behavior: require multiple taps but do not show a counter
         tapCount = 0;
-        // ensure any previous listeners are cleared first
-        resetTapListeners();
-        window.addEventListener('touchend', onHiddenTap);
-        window.addEventListener('click', onHiddenTap);
+        window.addEventListener('touchend', onTapForPrompt);
+        window.addEventListener('click', onTapForPrompt);
     } else if (currentPrompt === 2) {
-       // mic.start();
-        requestAnimationFrame(checkMicLevel);
+        rotationBaseline = null;
+        window.addEventListener('deviceorientation', onRotateForPrompt);
     }
 }
 
@@ -193,24 +120,49 @@ function detectTap() {
     actionSuccess();
 }
 
+function onTapForPrompt(e) {
+    if (!waitingForAction || currentPrompt !== 1) return;
+    tapCount++;
+    if (tapCount >= requiredTapCount) {
+        window.removeEventListener('touchend', onTapForPrompt);
+        window.removeEventListener('click', onTapForPrompt);
+        actionSuccess();
+    }
+}
+
 // multi-tap handler removed
 
 function checkMicLevel(){
     if (!waitingForAction) return;
-    let micLevel = mic.getLevel();
-    console.log("Mic Level:", micLevel);
-    if (micLevel > 0.03) {
+}
+
+function onRotateForPrompt(e) {
+    if (!waitingForAction || currentPrompt !== 2) return;
+    const alpha = e.alpha || 0;
+    const beta = e.beta || 0;
+    const gamma = e.gamma || 0;
+
+    if (!rotationBaseline) {
+        rotationBaseline = { alpha, beta, gamma };
+        return;
+    }
+
+    const dAlpha = Math.abs(alpha - rotationBaseline.alpha);
+    const dBeta = Math.abs(beta - rotationBaseline.beta);
+    const dGamma = Math.abs(gamma - rotationBaseline.gamma);
+
+    if (dAlpha > ROTATION_THRESHOLD || dBeta > ROTATION_THRESHOLD || dGamma > ROTATION_THRESHOLD) {
+        window.removeEventListener('deviceorientation', onRotateForPrompt);
         actionSuccess();
-    } else {
-        requestAnimationFrame(checkMicLevel);
     }
 }
 
 function actionSuccess() {
+    window.removeEventListener('touchend', onTapForPrompt);
+    window.removeEventListener('click', onTapForPrompt);
+    window.removeEventListener('deviceorientation', onRotateForPrompt);
     showPrompt = false;
     waitingForAction = false;
-    // cleanup any tap listeners that may be active
-    resetTapListeners();
     setTimeout(() => {
        if (currentPrompt === prompts.length -1) {
         showEndScreen = true;
@@ -241,10 +193,4 @@ function touchEnded()
 
 function windowResized() {
     resizeCanvas(windowWidth, windowHeight);
-    // reposition restart button if it's visible
-    if (restartButton) {
-        const titleSize = Math.max(20, Math.min(48, width * 0.06));
-        restartButton.position((width - 100) / 2, height / 2 - titleSize / 2);
-        restartButton.style('font-size', Math.max(12, Math.floor(width * 0.04)) + 'px');
-    }
 }
